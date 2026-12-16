@@ -148,7 +148,7 @@
                       <object class="GtkLabel" id="label_username">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="label" translatable="yes">USUÁRIO</property>
+                        <property name="label" translatable="yes">Usuário</property>
                         <property name="xalign">0</property>
                         <style>
                           <class name="field-label"/>
@@ -176,7 +176,7 @@
                       <object class="GtkLabel" id="password_label">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="label" translatable="yes">SENHA</property>
+                        <property name="label" translatable="yes">Senha</property>
                         <property name="xalign">0</property>
                         <style>
                           <class name="field-label"/>
@@ -210,7 +210,7 @@
                         <property name="name">caps_label</property>
                         <property name="can-focus">False</property>
                         <property name="no-show-all">True</property>
-                        <property name="label" translatable="yes">⚠ Caps Lock está ativado</property>
+                        <property name="label" translatable="yes">Caps Lock ativado</property>
                         <property name="xalign">0</property>
                       </object>
                       <packing>
@@ -224,7 +224,7 @@
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
                         <property name="margin-top">8</property>
-                        <property name="label" translatable="yes">SESSÃO</property>
+                        <property name="label" translatable="yes">Sessão</property>
                         <property name="xalign">0</property>
                         <style>
                           <class name="field-label"/>

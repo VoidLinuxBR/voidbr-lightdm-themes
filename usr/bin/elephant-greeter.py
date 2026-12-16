@@ -8,7 +8,9 @@
 
 import configparser
 import datetime
+import gettext
 import gi
+import locale
 import os
 import socket
 import sys
@@ -31,10 +33,42 @@ X_ICON_LOCATION = "/usr/local/share/elephant-greeter/img/X.png"
 CSS_FILE_LOCATION = "/usr/share/elephant-greeter/elephant-greeter.css"
 BACKGROUND_LOCATION = ""
 
-WEEKDAYS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira",
-            "sexta-feira", "sábado", "domingo"]
-MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
-          "agosto", "setembro", "outubro", "novembro", "dezembro"]
+LOCALE_CONF = "/etc/locale.conf"
+
+
+def load_system_locale(path=LOCALE_CONF):
+    """Take the language from /etc/locale.conf: LightDM on Void does not pass
+    LANG to the greeter. Without the file, keep the environment as it is."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.readlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("'\"")
+        if value and (key == "LANG" or key == "LANGUAGE" or key.startswith("LC_")):
+            os.environ[key] = value
+
+
+load_system_locale()
+try:
+    locale.setlocale(locale.LC_ALL, "")
+except locale.Error:
+    pass  # locale not generated: the texts below still come from the .mo
+gettext.textdomain("elephant-greeter")
+_ = gettext.gettext
+
+# names for the date on the login screen: translated in the .po, so they do
+# not depend on the locale being generated in the system
+WEEKDAYS = [_("segunda-feira"), _("terça-feira"), _("quarta-feira"), _("quinta-feira"),
+            _("sexta-feira"), _("sábado"), _("domingo")]
+MONTHS = [_("janeiro"), _("fevereiro"), _("março"), _("abril"), _("maio"), _("junho"),
+          _("julho"), _("agosto"), _("setembro"), _("outubro"), _("novembro"), _("dezembro")]
 
 # read the cache
 cache_dir = (Path.home() / ".cache" / "elephant-greeter")
@@ -114,13 +148,49 @@ def load_css():
 
 
 def update_clock():
-    """Refresh the clock and date labels (pt_BR, independent of locale)."""
+    """Refresh the clock and date labels in the system language."""
     now = datetime.datetime.now()
     if clock_label is not None:
-        clock_label.set_text(now.strftime("%H:%M"))
+        # translators: clock format (strftime); "%H:%M" = 24 hours
+        clock_label.set_text(now.strftime(_("%H:%M")))
     if date_label is not None:
-        date_label.set_text(f"{WEEKDAYS[now.weekday()]}, {now.day} de {MONTHS[now.month - 1]}")
+        # translators: {semana} = weekday, {dia} = day number, {mes} = month;
+        # change the order and the words as the language writes a date
+        date_label.set_text(_("{semana}, {dia} de {mes}").format(
+            semana=WEEKDAYS[now.weekday()], dia=now.day, mes=MONTHS[now.month - 1]))
     return True
+
+
+def translate_ui(builder):
+    """Translate the texts of the .ui with the greeter's own catalog (Python
+    gettext: works even when the locale is not generated). Field titles are
+    shown in capitals, as in the original layout."""
+    for obj in builder.get_objects():
+        if isinstance(obj, Gtk.Label):
+            text = obj.get_label()
+            if text:
+                text = _(text)
+                if obj.get_style_context().has_class("field-label"):
+                    text = text.upper()
+                obj.set_label(text)
+        elif isinstance(obj, Gtk.Button):
+            text = obj.get_label()
+            if text:
+                obj.set_label(_(text))
+        if isinstance(obj, Gtk.Entry):
+            text = obj.get_placeholder_text()
+            if text:
+                obj.set_placeholder_text(_(text))
+            text = obj.get_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY)
+            if text:
+                obj.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, _(text))
+        if isinstance(obj, Gtk.Widget):
+            text = obj.get_tooltip_text()
+            if text:
+                obj.set_tooltip_text(_(text))
+    caps = builder.get_object("caps_label")
+    if caps is not None:
+        caps.set_label("⚠ " + caps.get_label())
 
 
 def set_message(text, error=False):
@@ -154,7 +224,7 @@ def password_icon_press(entry, icon_pos, event):
         "view-conceal-symbolic" if visible else "view-reveal-symbolic")
     entry.set_icon_tooltip_text(
         Gtk.EntryIconPosition.SECONDARY,
-        "Ocultar senha" if visible else "Mostrar senha")
+        _("Ocultar senha") if visible else _("Mostrar senha"))
 
 
 def update_caps_lock(keymap=None):
@@ -191,7 +261,7 @@ def start_session():
     write_cache()
     if not greeter.start_session_sync(session):
         print("failed to start session", file=sys.stderr)
-        set_message("Falha ao iniciar a sessão", error=True)
+        set_message(_("Falha ao iniciar a sessão"), error=True)
 
 
 def dm_show_prompt_cb(greeter, text, prompt_type=None, **kwargs):
@@ -228,7 +298,7 @@ def dm_authentication_complete_cb(greeter):
         else:
             # autentication complete, but unsucessful:
             # likely, the password was wrong
-            set_message("Senha incorreta. Tente novamente.", error=True)
+            set_message(_("Senha incorreta. Tente novamente."), error=True)
             password_entry.grab_focus()
             print("login failed", file=sys.stderr)
 
@@ -248,7 +318,7 @@ def user_change_handler(widget, data=None):
     set_password_visibility(True)
     password_entry.set_text("")
     update_avatar(username)
-    set_message("Bem-vindo de volta!")
+    set_message(_("Bem-vindo de volta!"))
     cache.set("greeter", "last-user", username)
 
 
@@ -303,6 +373,7 @@ if __name__ == "__main__":
     # connect builder and widgets
     ui_file_path = UI_FILE_LOCATION
     builder.add_from_file(ui_file_path)
+    translate_ui(builder)
     login_window = builder.get_object("login_window")
     password_entry = builder.get_object("password_entry")
     password_label = builder.get_object("password_label")
@@ -336,7 +407,7 @@ if __name__ == "__main__":
         elif greeter_session_type.lower() == "x11":
             pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(X_ICON_LOCATION, 20, 20, True)
             icon.set_from_pixbuf(pixbuf)
-    set_message("Bem-vindo de volta!")
+    set_message(_("Bem-vindo de volta!"))
 
     if hostname_label is not None:
         hostname_label.set_text(socket.gethostname().upper())
